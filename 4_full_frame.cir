@@ -1,0 +1,90 @@
+PPG Rev C full frame - 100 us slots, two gains, gain stored per LED
+* Slots start at 100 us: green (high), red (high), IR (low), dark (low).
+* Read V(TIAOUT) 75 us into each slot, plus I(VSR), I(VSI), I(VSG).
+.PARAM CFB=4.7P
+V5  P5  0 5
+V3  V33 0 3.3
+VG  NG 0 PULSE(0 3.3 100U 0.1U 0.1U 99.8U 10M)
+VR  NR 0 PULSE(0 3.3 200U 0.1U 0.1U 99.8U 10M)
+VI  NI 0 PULSE(0 3.3 300U 0.1U 0.1U 99.8U 10M)
+VGS GSW 0 PWL(0 0 300U 0 300.1U 3.3)
+R1 P5 AR 47
+D1 AR CR LEDRED
+VSR CR QR 0
+Q1 QR BR T Q3904
+R4 NR BR 1K
+R12 BR 0 1K
+R2 P5 AI 100
+D2 AI CI LEDIR
+VSI CI QI 0
+Q2 QI BI T Q3904
+R5 NI BI 1K
+R13 BI 0 1K
+R3 P5 AG 10
+D3 AG CG LEDGRN
+VSG CG QG 0
+Q3 QG BG T Q3904
+R6 NG BG 1K
+R14 BG 0 1K
+Q4 T B4 E4 Q3904
+R15 E4 0 15
+XU5A LSET E4 V33 0 OD OPA6002
+R16 OD B4 1K
+R17 V33 LSET 100K
+R19 LSET 0 10K
+C8 LSET 0 1U
+* Light path: photocurrent = LED current x coupling, plus 0.1 uA ambient leak (assumed numbers)
+GPD N 0 VALUE={0.1U + 6E-5*I(VSG) + 5E-5*I(VSR) + 4.2E-4*I(VSI)}
+* TIA with two gains. S1 closed = low gain
+R7  N O 1MEG
+C1  N O {CFB}
+R8  N K1 150K
+C2  N K1 33P
+XS1 K1 O GSW 0 SW4066
+XU1A REF N V33 0 O OPA6002
+R9  O TIAOUT 100
+C3  TIAOUT 0 1N
+R10 V33 REF 100K
+R11 REF 0 10K
+C4  REF 0 1U
+* BPW34: 70 pF at zero bias plus shunt resistance
+CPD N 0 70P
+RSH N 0 1G
+.PARAM GBW=1E6
+* ---- Models (behavioral, typical datasheet values) ----
+* MCP6002 half: GBW 1 MHz, Aol 112 dB, slew 0.6 V/us, swing to 25 mV of rails,
+* 6 pF common-mode + 3 pF differential input C. Swap for Microchip's own model to confirm.
+.SUBCKT OPA6002 INP INN VDD VSS OUT
+CD INP INN 3p
+CP INP VSS 6p
+CN INN VSS 6p
+G1 VSS X VALUE={6u*TANH(GBW*6.2832*10p/6u*(V(INP)-V(INN)))}
+C1 X VSS 10p
+R1 X VSS {4E11/6.2832/(GBW*10p)/1E6}
+D1 X HI DCL
+D2 LO X DCL
+VH VDD HI 25m
+VL LO VSS 25m
+E1 Y VSS X VSS 1
+RO Y OUT 200
+.MODEL DCL D(IS=1E-9 N=0.1)
+.ENDS
+* 74HC4066 section: about 100 ohm on, 5 pF per pin, 0.5 pF feedthrough
+.SUBCKT SW4066 A B CTL GND
+S1 A B CTL GND SWM
+RC CTL GND 1G
+CA A GND 5p
+CB B GND 5p
+CF A B 0.5p
+.MODEL SWM VSWITCH(RON=100 ROFF=1E10 VON=2.2 VOFF=1.0)
+.ENDS
+.MODEL Q3904 NPN(IS=6.734f XTI=3 EG=1.11 VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f
++ IKF=66.78m XTB=1.5 BR=0.7371 NC=2 ISC=0 IKR=0 RC=1 CJC=3.638p MJC=0.3085 VJC=0.75
++ FC=0.5 CJE=4.493p MJE=0.2593 VJE=0.75 TR=239.5n TF=301.2p ITF=0.4 VTF=4 XTF=2 RB=10)
+* LEDs fitted to 2.3 V (MTE2066N3-UR), 1.25 V (TSAL6100, estimated) and 3.2 V (WP7113ZGC/G) at 20 mA
+.MODEL LEDRED D(IS=2.227e-19 N=2.2 RS=4 CJO=30p)
+.MODEL LEDIR D(IS=2.324e-11 N=2.2 RS=4 CJO=30p)
+.MODEL LEDGRN D(IS=2.984e-26 N=2.2 RS=4 CJO=30p)
+.TRAN 0.1U 520U 0 0.1U
+.PROBE
+.END
