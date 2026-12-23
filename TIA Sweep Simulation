@@ -1,0 +1,65 @@
+PPG TIA - choosing C1 in high gain, 1.5 uA step
+* Look at V(TIAOUT) for ringing. Also try GBW=0.6E6 for a slow op amp.
+.PARAM CFB=4.7P
+.STEP PARAM CFB LIST 1P 3.3P 4.7P 6.8P
+VDD V33 0 3.3
+IPD N 0 PULSE(0 1.5U 20U 0.2U 0.2U 100U 1)
+VGM GM 0 0
+VGL GL 0 0
+* TIA with three gains. S1 = R8/C2 (low), S2 = R18/C9 (mid)
+R7  N O 1MEG
+C1  N O {CFB}
+R8  N K1 150K
+C2  N K1 33P
+XS1 K1 O GL 0 SW4066
+R18 N K2 560K
+C9  N K2 10P
+XS2 K2 O GM 0 SW4066
+XU1A REF N V33 0 O OPA6002
+R9  O TIAOUT 100
+C3  TIAOUT 0 1N
+R10 V33 REF 100K
+R11 REF 0 10K
+C4  REF 0 1U
+* BPW34: 70 pF at zero bias plus shunt resistance
+CPD N 0 70P
+RSH N 0 1G
+.PARAM GBW=1E6
+* ---- Models (behavioral, typical datasheet values) ----
+* MCP6002 half: GBW 1 MHz, Aol 112 dB, slew 0.6 V/us, swing to 25 mV of rails,
+* 6 pF common-mode + 3 pF differential input C. Swap for Microchip's own model to confirm.
+.SUBCKT OPA6002 INP INN VDD VSS OUT
+CD INP INN 3p
+CP INP VSS 6p
+CN INN VSS 6p
+G1 VSS X VALUE={6u*TANH(GBW*6.2832*10p/6u*(V(INP)-V(INN)))}
+C1 X VSS 10p
+R1 X VSS {4E11/6.2832/(GBW*10p)/1E6}
+D1 X HI DCL
+D2 LO X DCL
+VH VDD HI 25m
+VL LO VSS 25m
+E1 Y VSS X VSS 1
+RO Y OUT 200
+.MODEL DCL D(IS=1E-9 N=0.1)
+.ENDS
+* 74HC4066 section: about 100 ohm on, 5 pF per pin, 0.5 pF feedthrough
+.SUBCKT SW4066 A B CTL GND
+S1 A B CTL GND SWM
+RC CTL GND 1G
+CA A GND 5p
+CB B GND 5p
+CF A B 0.5p
+.MODEL SWM VSWITCH(RON=100 ROFF=1E10 VON=2.2 VOFF=1.0)
+.ENDS
+.MODEL Q3904 NPN(IS=6.734f XTI=3 EG=1.11 VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f
++ IKF=66.78m XTB=1.5 BR=0.7371 NC=2 ISC=0 IKR=0 RC=1 CJC=3.638p MJC=0.3085 VJC=0.75
++ FC=0.5 CJE=4.493p MJE=0.2593 VJE=0.75 TR=239.5n TF=301.2p ITF=0.4 VTF=4 XTF=2 RB=10)
+* Generic LEDs, about 2.0 / 1.3 / 3.2 V at 20 mA. Replace with your exact parts.
+.MODEL LEDRED D(IS=1E-18 N=2.0 RS=3 EG=1.9 CJO=30p)
+.MODEL LEDIR  D(IS=1E-12 N=2.0 RS=2 EG=1.3 CJO=30p)
+.MODEL LEDGRN D(IS=1E-22 N=2.6 RS=5 EG=2.3 CJO=40p)
+.TRAN 0.05U 200U 0 0.05U
+.PROBE
+.END
+ 
